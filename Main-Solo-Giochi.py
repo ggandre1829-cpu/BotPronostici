@@ -1,163 +1,210 @@
+
 import discord
 from discord.ext import commands, tasks
-import json, os, datetime, random, asyncio
-from dotenv import load_dotenv
-load_dotenv()
-TOKEN = os.getenv('DISCORD_TOKEN')
-NL = chr(10)
+import json, os, random, datetime, asyncio
+
+TOKEN = os.getenv("DISCORD_TOKEN")
+
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
 intents.reactions = True
-bot = commands.Bot(command_prefix='!', intents=intents)
-DOMANDE = [
- {'q':'Quanti giocatori ci sono in campo per squadra nel calcio?','A':'10','B':'11','C':'9','ok':'B'},
- {'q':'Quanto dura una partita di calcio (tempi regolamentari)?','A':'80 minuti','B':'100 minuti','C':'90 minuti','ok':'C'},
- {'q':'Quanti set bisogna vincere per vincere una partita di pallavolo?','A':'2','B':'3','C':'5','ok':'B'},
- {'q':'In che anno l\'Italia ha vinto l\'ultimo Mondiale di calcio?','A':'2006','B':'2010','C':'1982','ok':'A'},
- {'q':'Come si chiama il punto nella pallavolo quando batti e fai punto diretto?','A':'Ace','B':'Muro','C':'Bagher','ok':'A'},
- {'q':'Quanti punti servono per vincere un set di pallavolo (senza tie-break)?','A':'21','B':'25','C':'15','ok':'B'},
- {'q':'Quale squadra ha vinto piu Champions League?','A':'Barcellona','B':'Milan','C':'Real Madrid','ok':'C'},
- {'q':'Nel calcio, cosa succede se un giocatore prende 2 cartellini gialli?','A':'Niente','B':'Viene espulso','C':'Fa un rigore','ok':'B'},
- {'q':'Nella pallavolo, chi e il giocatore che difende e ha la maglia diversa?','A':'Il palleggiatore','B':'Il libero','C':'Lo schiacciatore','ok':'B'},
- {'q':'Quanti minuti dura un tempo nel calcio?','A':'45','B':'30','C':'40','ok':'A'},
- {'q':'Dove si sono giocati i Mondiali 2022?','A':'Russia','B':'Qatar','C':'Brasile','ok':'B'},
- {'q':'Nel calcio, da dove si tira il rigore?','A':'Da 9 metri','B':'Da 16 metri','C':'Da 11 metri','ok':'C'},
- {'q':'Quanti tocchi puo fare una squadra nella pallavolo prima di mandare la palla di la?','A':'2','B':'4','C':'3','ok':'C'},
- {'q':'Chi ha vinto il Pallone d\'Oro 2024?','A':'Vinicius','B':'Rodri','C':'Bellingham','ok':'B'},
- {'q':'Nella pallavolo, quanto e alta la rete per gli uomini (circa)?','A':'2,43 metri','B':'2,10 metri','C':'3 metri','ok':'A'},
- {'q':'Quale nazionale ha vinto piu Mondiali di calcio?','A':'Italia','B':'Germania','C':'Brasile','ok':'C'},
- {'q':'Nel calcio, cos\'e il fuorigioco?','A':'Quando sei dietro l\'ultimo difensore','B':'Quando tocchi la palla con la mano','C':'Quando fai fallo','ok':'A'},
- {'q':'Nella pallavolo, il tie-break si gioca a quanti punti?','A':'25','B':'15','C':'21','ok':'B'},
- {'q':'In che citta gioca la Juventus?','A':'Milano','B':'Torino','C':'Roma','ok':'B'},
- {'q':'Quante sostituzioni si possono fare nel calcio (regola attuale)?','A':'3','B':'5','C':'7','ok':'B'},
- {'q':'Quale di questi e un gioco di carte?','A':'Scopa','B':'Pallavolo','C':'Tennis','ok':'A'},
- {'q':'Quanti lati ha un triangolo?','A':'4','B':'3','C':'5','ok':'B'},
- {'q':'Quale animale fa miao?','A':'Cane','B':'Mucca','C':'Gatto','ok':'C'},
- {'q':'Quanto fa 5 + 7?','A':'10','B':'12','C':'13','ok':'B'},
- {'q':'Quale colore ottieni mescolando blu e giallo?','A':'Verde','B':'Rosso','C':'Viola','ok':'A'},
+
+bot = commands.Bot(command_prefix="!", intents=intents)
+
+GIOCHI = [
+    ("Quale è la capitale d'Italia?", ["Milano", "Roma", "Napoli"], 1),
+    ("Quanto fa 7 x 8?", ["54", "56", "64"], 1),
+    ("Chi ha vinto i Mondiali 2022?", ["Francia", "Argentina", "Brasile"], 1),
+    ("Quale pianeta è detto Pianeta Rosso?", ["Venere", "Marte", "Giove"], 1),
+    ("Quale è il fiume più lungo del mondo?", ["Nilo", "Amazzoni", "Po"], 0),
+    ("In che anno è nato il calcio moderno? (scherzo) Quale colore si ottiene con blu + giallo?", ["Verde", "Viola", "Arancione"], 0),
+    ("Quanti giocatori ha una squadra di calcio in campo?", ["10", "11", "12"], 1),
+    ("Quale è la capitale della Francia?", ["Lione", "Parigi", "Marsiglia"], 1),
+    ("Quanto fa 100 - 37?", ["63", "73", "67"], 0),
+    ("Quale animale è il simbolo della Juventus?", ["Leone", "Zebra", "Toro"], 1),
+    ("Quale è lo sport con la palla ovale?", ["Rugby", "Tennis", "Golf"], 0),
+    ("Quante sono le lettere dell'alfabeto italiano?", ["21", "26", "22"], 0),
+    ("Quale squadra ha la maglia rossonera?", ["Inter", "Milan", "Juventus"], 1),
+    ("Quanto fa 15 + 15?", ["25", "30", "35"], 1),
+    ("Dove si trova il Colosseo?", ["Milano", "Roma", "Firenze"], 1),
+    ("Quale è il mare vicino a Trinitapoli?", ["Adriatico", "Tirreno", "Ionio"], 0),
+    ("Quanti minuti dura una partita di calcio?", ["80", "90", "100"], 1),
+    ("Quale è il pallone d'oro 2024? (Rodri)", ["Rodri", "Mbappe", "Haaland"], 0),
+    ("Quale numero ha Messi al Inter Miami?", ["10", "7", "30"], 0),
+    ("In pallavolo, quanti punti per vincere un set? (25)", ["21", "25", "15"], 1),
 ]
-if not os.path.exists('dati.json'):
-    open('dati.json','w').write(json.dumps({'punti':{},'canale_votazioni':None,'canale_classifica':None,'messaggio_classifica_id':None,'settimana_corrente':'','mese_corrente':'','quiz_usati':[]}))
+
 def carica():
-    d=json.load(open('dati.json'))
-    for k,v in {'punti':{},'canale_votazioni':None,'canale_classifica':None,'messaggio_classifica_id':None,'settimana_corrente':'','mese_corrente':'','quiz_usati':[]}.items():
+    if not os.path.exists("dati.json"):
+        return {"punti": {}, "canale_votazioni": None, "canale_classifica": None, "messaggio_classifica_id": None, "gioco_attivo": None}
+    with open("dati.json") as f:
+        d = json.load(f)
+    for k,v in {"punti": {}, "canale_votazioni": None, "canale_classifica": None, "messaggio_classifica_id": None, "gioco_attivo": None}.items():
         if k not in d: d[k]=v
     return d
-def salva(d): open('dati.json','w').write(json.dumps(d, indent=4))
-def controlla_reset(d):
-    oggi=datetime.date.today(); sett=oggi.strftime('%Y-%W'); mese=oggi.strftime('%Y-%m')
-    if d.get('settimana_corrente')!=sett:
-        d['settimana_corrente']=sett
-        for uid in d['punti']: d['punti'][uid]['settimanale']=0
-    if d.get('mese_corrente')!=mese:
-        d['mese_corrente']=mese
-        for uid in d['punti']: d['punti'][uid]['mensile']=0
-    return d
-def aggiungi_punti(d, user, punti=3):
-    d=controlla_reset(d); uid=str(user.id)
-    if uid not in d['punti']: d['punti'][uid]={'nome':user.display_name,'punti':0,'settimanale':0,'mensile':0}
-    d['punti'][uid]['punti']+=punti; d['punti'][uid]['settimanale']+=punti; d['punti'][uid]['mensile']+=punti; d['punti'][uid]['nome']=user.display_name
-    return d
-def testo_classifica(d, campo):
-    arr=sorted(d['punti'].items(), key=lambda x: x[1].get(campo,0), reverse=True); txt=''
-    for i,(uid,info) in enumerate(arr):
-        if info.get(campo,0)>0: txt+=f"{i+1}. {info['nome']} - {info.get(campo,0)} punti"+NL
-    return txt if txt else 'Ancora nessuno ha punti!'
+
+def salva(d):
+    with open("dati.json","w") as f:
+        json.dump(d,f,indent=4)
+
+def settimana_corrente():
+    oggi = datetime.date.today()
+    return f"{oggi.isocalendar()[0]}-W{oggi.isocalendar()[1]:02d}"
+
+def mese_corrente():
+    oggi = datetime.date.today()
+    return f"{oggi.year}-{oggi.month:02d}"
+
 async def aggiorna_classifica():
-    d=controlla_reset(carica())
-    if not d.get('canale_classifica'): return
-    can=bot.get_channel(d['canale_classifica'])
-    if not can: return
-    em=discord.Embed(title='CLASSIFICHE', color=0xffd700)
-    em.add_field(name='SETTIMANALE', value=testo_classifica(d,'settimanale'), inline=False)
-    em.add_field(name='MENSILE', value=testo_classifica(d,'mensile'), inline=False)
-    em.add_field(name='DEFINITIVA', value=testo_classifica(d,'punti'), inline=False)
-    em.set_footer(text='Ogni risposta giusta = +3 punti')
-    if d.get('messaggio_classifica_id'):
-        try: m=await can.fetch_message(d['messaggio_classifica_id']); await m.edit(embed=em); salva(d); return
+    dati = carica()
+    if not dati.get("canale_classifica"):
+        return
+    canale = bot.get_channel(dati["canale_classifica"])
+    if not canale: return
+    # reset settimanale/mensile se cambiato periodo
+    # usiamo campi salvati per periodo
+    # Per semplicità, i punti settimanali/mensili sono azzerati quando cambia settimana/mese al momento del gioco
+    punti = dati["punti"]
+    def top(key):
+        return sorted(punti.items(), key=lambda x: x[1].get(key,0), reverse=True)
+    def testo(key):
+        t=""
+        for i,(uid,info) in enumerate(top(key)[:10]):
+            if info.get(key,0)>0:
+                t+=f"{i+1}. {info['nome']} - {info.get(key,0)} punti\n"
+        return t or "Ancora nessuno ha punti."
+    embed = discord.Embed(title="🏆 CLASSIFICA GIOCHI", color=0xffd700)
+    embed.add_field(name="📅 SETTIMANALE", value=testo("settimanale"), inline=False)
+    embed.add_field(name="📆 MENSILE", value=testo("mensile"), inline=False)
+    embed.add_field(name="👑 DEFINITIVA - MAI SI AZZERA", value=testo("definitivo"), inline=False)
+    if dati.get("messaggio_classifica_id"):
+        try:
+            msg = await canale.fetch_message(dati["messaggio_classifica_id"])
+            await msg.edit(embed=embed)
+            return
         except: pass
-    m=await can.send(embed=em); d['messaggio_classifica_id']=m.id; salva(d)
+    msg = await canale.send(embed=embed)
+    dati["messaggio_classifica_id"]=msg.id
+    salva(dati)
+
+async def manda_gioco():
+    dati = carica()
+    if not dati.get("canale_votazioni"):
+        return
+    canale = bot.get_channel(dati["canale_votazioni"])
+    if not canale: return
+    # azzera settimanale/mensile se periodo cambiato
+    oggi_sett = settimana_corrente()
+    oggi_mese = mese_corrente()
+    if dati.get("ultima_settimana") != oggi_sett:
+        for u in dati["punti"].values(): u["settimanale"]=0
+        dati["ultima_settimana"]=oggi_sett
+    if dati.get("ultimo_mese") != oggi_mese:
+        for u in dati["punti"].values(): u["mensile"]=0
+        dati["ultimo_mese"]=oggi_mese
+    domanda, opzioni, corretta = random.choice(GIOCHI)
+    embed = discord.Embed(title="🎮 NUOVO GIOCO!", description=domanda, color=0x00ff00)
+    embed.add_field(name="🇦 A", value=opzioni[0], inline=False)
+    embed.add_field(name="🇧 B", value=opzioni[1], inline=False)
+    embed.add_field(name="🇨 C", value=opzioni[2], inline=False)
+    embed.set_footer(text="Hai 10 minuti per rispondere! Reagisci con 🇦 🇧 o 🇨 - +3 punti se indovini!")
+    msg = await canale.send(embed=embed)
+    for e in ["🇦","🇧","🇨"]:
+        await msg.add_reaction(e)
+    dati["gioco_attivo"]={"domanda":domanda,"corretta":corretta,"messaggio_id":msg.id,"canale_id":canale.id,"fine": (datetime.datetime.now()+datetime.timedelta(minutes=10)).isoformat()}
+    salva(dati)
+    await aggiorna_classifica()
+
+async def chiudi_gioco():
+    dati = carica()
+    g = dati.get("gioco_attivo")
+    if not g: return
+    fine = datetime.datetime.fromisoformat(g["fine"])
+    if datetime.datetime.now() < fine: return
+    canale = bot.get_channel(g["canale_id"])
+    if not canale:
+        dati["gioco_attivo"]=None; salva(dati); return
+    try:
+        msg = await canale.fetch_message(g["messaggio_id"])
+    except:
+        dati["gioco_attivo"]=None; salva(dati); return
+    emoji_corretta = ["🇦","🇧","🇨"][g["corretta"]]
+    vincitori=[]
+    for reaction in msg.reactions:
+        if str(reaction.emoji)==emoji_corretta:
+            async for user in reaction.users():
+                if not user.bot:
+                    vincitori.append(user)
+    for user in vincitori:
+        uid=str(user.id)
+        if uid not in dati["punti"]:
+            dati["punti"][uid]={"nome":user.display_name,"settimanale":0,"mensile":0,"definitivo":0}
+        dati["punti"][uid]["settimanale"]+=3
+        dati["punti"][uid]["mensile"]+=3
+        dati["punti"][uid]["definitivo"]+=3
+        dati["punti"][uid]["nome"]=user.display_name
+    dati["gioco_attivo"]=None
+    salva(dati)
+    nomi=", ".join([u.display_name for u in vincitori]) if vincitori else "Nessuno ha indovinato"
+    await canale.send(f"⏰ TEMPO SCADUTO!\nRisposta giusta: **{emoji_corretta}**\nHanno indovinato: {nomi} (+3 punti)")
+    await aggiorna_classifica()
+
 @bot.command()
 @commands.has_permissions(administrator=True)
-async def set_votazioni(ctx, *, nome: str=''):
-    pul=nome.replace('#','').replace(' ','').lower().strip(); can=None
-    for ch in ctx.guild.text_channels:
-        if ch.name.lower().replace(' ','')==pul or pul in ch.name.lower(): can=ch; break
-    if not can: await ctx.send('Non trovo canale '+nome); return
-    d=carica(); d['canale_votazioni']=can.id; salva(d); await ctx.send(f'Giochi SOLO in {can.mention}')
+async def set_votazioni(ctx, canale: discord.TextChannel):
+    dati=carica(); dati["canale_votazioni"]=canale.id; salva(dati)
+    await ctx.send(f"Da ora i giochi vanno SOLO in {canale.mention}")
+
 @bot.command()
 @commands.has_permissions(administrator=True)
-async def set_classifica(ctx, *, nome: str=''):
-    pul=nome.replace('#','').replace(' ','').lower().strip(); can=None
-    for ch in ctx.guild.text_channels:
-        if ch.name.lower().replace(' ','')==pul or pul in ch.name.lower(): can=ch; break
-    if not can: await ctx.send('Non trovo canale '+nome); return
-    d=carica(); d['canale_classifica']=can.id; salva(d); await ctx.send(f'Classifiche SOLO in {can.mention}')
+async def set_classifica(ctx, canale: discord.TextChannel):
+    dati=carica(); dati["canale_classifica"]=canale.id; salva(dati)
+    await ctx.send(f"Da ora la classifica va SOLO in {canale.mention}")
+    await aggiorna_classifica()
+
+@bot.command()
+@commands.has_permissions(administrator=True)
+async def gioco(ctx):
+    await manda_gioco()
+    await ctx.send("Gioco mandato!")
+
 @bot.command()
 async def classifica(ctx):
-    d=controlla_reset(carica()); salva(d)
-    em=discord.Embed(title='CLASSIFICHE', color=0xffd700)
-    em.add_field(name='SETTIMANALE', value=testo_classifica(d,'settimanale'), inline=False)
-    em.add_field(name='MENSILE', value=testo_classifica(d,'mensile'), inline=False)
-    em.add_field(name='DEFINITIVA', value=testo_classifica(d,'punti'), inline=False)
-    await ctx.send(embed=em)
-@bot.command()
-async def classifica_settimana(ctx):
-    d=carica(); await ctx.send(embed=discord.Embed(title='CLASSIFICA SETTIMANALE', description=testo_classifica(d,'settimanale'), color=0x00ff00))
-@bot.command()
-async def classifica_mese(ctx):
-    d=carica(); await ctx.send(embed=discord.Embed(title='CLASSIFICA MENSILE', description=testo_classifica(d,'mensile'), color=0x0099ff))
+    await aggiorna_classifica()
+    await ctx.send("Classifica aggiornata!")
+
 @bot.command()
 async def stato(ctx):
-    d=carica(); can=bot.get_channel(d.get('canale_votazioni')) if d.get('canale_votazioni') else None
-    await ctx.send(f'Bot giochi acceso!'+NL+f'Canale giochi: {can.name if can else "NON SETTATO"}'+NL+'Niente partite, solo giochi ogni ora, 10 minuti per rispondere, +3 punti')
-TEMPO_GIOCO_MINUTI = 10
-async def manda_gioco():
-    d=carica()
-    if not d.get('canale_votazioni'): return
-    can=bot.get_channel(d['canale_votazioni'])
-    if not can: return
-    disponibili=[i for i in range(len(DOMANDE)) if i not in d.get('quiz_usati',[])]
-    if not disponibili: d['quiz_usati']=[]; disponibili=list(range(len(DOMANDE)))
-    idx=random.choice(disponibili); dom=DOMANDE[idx]; d['quiz_usati'].append(idx); salva(d)
-    em=discord.Embed(title='GIOCO! INDOVINA LA RISPOSTA', description=dom['q'], color=0xff00ff)
-    em.add_field(name='A', value=dom['A'], inline=False)
-    em.add_field(name='B', value=dom['B'], inline=False)
-    em.add_field(name='C', value=dom['C'], inline=False)
-    em.set_footer(text=f'Hai {TEMPO_GIOCO_MINUTI} minuti! Vota con A / B / C - Giusta = +3 punti')
-    m=await can.send(embed=em)
-    await m.add_reaction('🇦'); await m.add_reaction('🇧'); await m.add_reaction('🇨')
-    await asyncio.sleep(TEMPO_GIOCO_MINUTI*60)
-    await chiudi_gioco(m.id, can.id, dom)
-async def chiudi_gioco(messaggio_id, canale_id, dom):
-    can=bot.get_channel(canale_id)
-    if not can: return
-    try: mv=await can.fetch_message(messaggio_id)
-    except: return
-    mappa={'🇦':'A','🇧':'B','🇨':'C'}; giusta=dom['ok']; vincitori=[]
-    for r in mv.reactions:
-        if str(r.emoji) not in mappa: continue
-        if mappa[str(r.emoji)]==giusta:
-            async for u in r.users():
-                if not u.bot: vincitori.append(u)
-    d=carica()
-    for u in vincitori: d=aggiungi_punti(d, u, 3)
-    salva(d)
-    nomi=', '.join([u.display_name for u in vincitori]) if vincitori else 'Nessuno'
-    await can.send(f'TEMPO SCADUTO!'+NL+f"Domanda: {dom['q']}"+NL+f"Risposta giusta: {giusta} - {dom[giusta]}"+NL+f'Hanno indovinato: {nomi} (+3 punti)'+NL+'Nuovo gioco tra 1 ora!')
-    await aggiorna_classifica()
-@tasks.loop(minutes=60)
-async def gioco_orario():
-    await bot.wait_until_ready(); await manda_gioco()
-@bot.command()
-async def gioco(ctx):
-    await ctx.send('Mando un gioco ora!'); await manda_gioco()
-@bot.command()
-async def quiz(ctx):
-    await ctx.send('Mando un gioco ora!'); await manda_gioco()
+    dati=carica()
+    await ctx.send(f"Votazioni: <#{dati.get('canale_votazioni')}> | Classifica: <#{dati.get('canale_classifica')}> | Gioco attivo: {'SI' if dati.get('gioco_attivo') else 'NO'}")
+
+@tasks.loop(hours=1)
+async def loop_giochi():
+    await bot.wait_until_ready()
+    await chiudi_gioco()
+    await manda_gioco()
+
+@tasks.loop(minutes=1)
+async def loop_chiusura():
+    await bot.wait_until_ready()
+    await chiudi_gioco()
+
 @bot.event
 async def on_ready():
-    print(f'Bot online come {bot.user}')
-    if not gioco_orario.is_running(): gioco_orario.start()
+    print(f"Bot online come {bot.user}")
+    if not loop_giochi.is_running(): loop_giochi.start()
+    if not loop_chiusura.is_running(): loop_chiusura.start()
+
+# Keep-alive per Replit / UptimeRobot
+try:
+    from flask import Flask
+    app = Flask(__name__)
+    @app.route("/")
+    def home(): return "Bot online!"
+    import threading
+    threading.Thread(target=lambda: app.run(host="0.0.0.0", port=8080), daemon=True).start()
+except Exception as e:
+    print("Flask non attivo:", e)
+
 bot.run(TOKEN)
